@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Guest Song Request</title>
+  <style>
+    :root {
+      --primary-color: #0ff;
+      --secondary-color: #00ccff;
+      --bg-color: #121212;
+      --card-color: #1a1a1a;
+      --text-color: #0ff;
+      --input-bg: #222;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      position: relative;
+    }
+    /* Flag Selector styled at top right */
+    #flagSelector {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+    }
+    #flagSelector span {
+      font-size: 20px;
+      margin-left: 8px;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    #flagSelector span:hover {
+      transform: scale(1.15);
+    }
+    h1, h2 {
+      text-align: center;
+      text-shadow: 0 0 5px var(--primary-color);
+      margin: 20px 0;
+    }
+    .container {
+      width: 90%;
+      max-width: 600px;
+      margin: 20px auto;
+      background-color: var(--card-color);
+      padding: 15px;
+      border-radius: 8px;
+      box-shadow: 0 0 10px var(--primary-color);
+    }
+    input, button {
+      width: 100%;
+      font-size: 18px;
+      padding: 14px;
+      border-radius: 5px;
+      margin-bottom: 12px;
+    }
+    input {
+      background-color: var(--input-bg);
+      color: var(--text-color);
+      border: 2px solid var(--primary-color);
+    }
+    button {
+      background-color: var(--primary-color);
+      border: none;
+      cursor: pointer;
+      transition: background 0.3s, box-shadow 0.3s;
+    }
+    button:hover {
+      background-color: var(--secondary-color);
+      box-shadow: 0 0 15px var(--secondary-color);
+    }
+    .mode-switch {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 15px;
+    }
+    .mode-switch button {
+      flex: 1;
+      font-weight: bold;
+    }
+    /* Closed State Message Box styling */
+    #closedBox {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: var(--card-color);
+      padding: 30px;
+      border: 2px solid var(--primary-color);
+      border-radius: 10px;
+      box-shadow: 0 0 20px var(--primary-color);
+      text-align: center;
+      max-width: 90%;
+      z-index: 999;
+    }
+    #closedBox h1 {
+      margin-bottom: 20px;
+      font-size: 2.5rem;
+    }
+    #closedBox p {
+      font-size: 1.5rem;
+      margin: 0;
+    }
+    /* Toast Notification styling */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background-color: #222;
+      color: #fff;
+      padding: 15px;
+      border-radius: 5px;
+      box-shadow: 0 0 10px var(--primary-color);
+      opacity: 0;
+      transform: translateX(100px);
+      transition: opacity 0.5s, transform 0.5s;
+      z-index: 1000;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  </style>
+</head>
+<body>
+  <!-- Flag Selector for Language -->
+  <div id="flagSelector">
+    <span onclick="setLanguage('en')">EN</span>
+    <span onclick="setLanguage('ru')">RU</span>
+    <span onclick="setLanguage('de')">DE</span>
+    <span onclick="setLanguage('it')">IT</span>
+    <span onclick="setLanguage('fr')">FR</span>
+    <span onclick="setLanguage('es')">ES</span>
+  </div>
+
+  <!-- Main Page Heading -->
+  <h1 id="mainHeading">Request Night</h1>
+  
+  <!-- Request Form Container (only visible when page is open) -->
+  <div id="requestContainer" class="container">
+    <div class="mode-switch">
+      <button id="searchModeBtn" class="active" onclick="showSearchMode()">Search for a Song</button>
+      <button id="linkModeBtn" onclick="showLinkMode()">Direct YouTube Link</button>
+    </div>
+    <!-- Search Mode Container -->
+    <div id="searchContainer">
+      <input type="text" id="search" placeholder="Search for a song" aria-label="Search for a song">
+      <button id="searchModeActionBtn" onclick="searchSongs()">Search</button>
+    </div>
+    <!-- Direct Link Mode Container (hidden initially) -->
+    <div id="linkContainer" style="display: none;">
+      <input type="text" id="directLink" placeholder="Enter YouTube link" aria-label="Enter YouTube link">
+      <button id="linkModeActionBtn" onclick="requestDirectLink()">Request Song</button>
+    </div>
+  </div>
+  
+  <!-- Search Results and User Requests Sections -->
+  <h2 id="searchHeading" style="display: none;">Search Results</h2>
+  <div id="results" class="container" style="display: none;"></div>
+  
+  <h2 id="userRequestsHeading">Your Requests</h2>
+  <div id="userRequests" class="container"></div>
+  
+  <!-- Closed Page Message Box -->
+  <div id="closedBox">
+    <h1>Page Closed</h1>
+    <p id="closedMessage">Requests are currently closed.</p>
+  </div>
+  
+  <!-- Toast Notification -->
+  <div id="toast" class="toast"></div>
+  
+  <script>
+    //////////////////////////////////////
+    // Translation & Language Functions //
+    //////////////////////////////////////
+    const translations = {
+      en: {
+        heading: "Request Night",
+        searchPlaceholder: "Search for a song",
+        searchButton: "Search",
+        directLinkPlaceholder: "Enter YouTube link",
+        directLinkButton: "Request Song",
+        searchResultsHeading: "Search Results",
+        yourRequestsHeading: "Your Requests",
+        modeSearch: "Search for a Song",
+        modeDirect: "Direct YouTube Link",
+        removeButton: "Remove",
+        loadingRequests: "Loading your requests..."
+      },
+      ru: {
+        heading: "Запрос Вечера",
+        searchPlaceholder: "Найти песню",
+        searchButton: "Найти",
+        directLinkPlaceholder: "Введите ссылку YouTube",
+        directLinkButton: "Запросить песню",
+        searchResultsHeading: "Результаты поиска",
+        yourRequestsHeading: "Ваши запросы",
+        modeSearch: "Найти песню",
+        modeDirect: "Прямая ссылка YouTube",
+        removeButton: "Удалить",
+        loadingRequests: "Загрузка ваших запросов..."
+      },
+      de: {
+        heading: "Anfrage Nacht",
+        searchPlaceholder: "Suche ein Lied",
+        searchButton: "Suchen",
+        directLinkPlaceholder: "YouTube-Link eingeben",
+        directLinkButton: "Song anfordern",
+        searchResultsHeading: "Suchergebnisse",
+        yourRequestsHeading: "Ihre Anfragen",
+        modeSearch: "Lied suchen",
+        modeDirect: "Direkter YouTube-Link",
+        removeButton: "Entfernen",
+        loadingRequests: "Lade Ihre Anfragen..."
+      },
+      it: {
+        heading: "Richiesta Notte",
+        searchPlaceholder: "Cerca una canzone",
+        searchButton: "Cerca",
+        directLinkPlaceholder: "Inserisci link YouTube",
+        directLinkButton: "Richiedi canzone",
+        searchResultsHeading: "Risultati della ricerca",
+        yourRequestsHeading: "Le tue richieste",
+        modeSearch: "Cerca una canzone",
+        modeDirect: "Link diretto YouTube",
+        removeButton: "Rimuovi",
+        loadingRequests: "Caricamento delle tue richieste..."
+      },
+      fr: {
+        heading: "Demande de Nuit",
+        searchPlaceholder: "Cherche une chanson",
+        searchButton: "Chercher",
+        directLinkPlaceholder: "Entrez le lien YouTube",
+        directLinkButton: "Demander la chanson",
+        searchResultsHeading: "Résultats de recherche",
+        yourRequestsHeading: "Vos demandes",
+        modeSearch: "Chercher une chanson",
+        modeDirect: "Lien direct YouTube",
+        removeButton: "Supprimer",
+        loadingRequests: "Chargement de vos demandes..."
+      },
+      es: {
+        heading: "Solicitud Nocturna",
+        searchPlaceholder: "Busca una canción",
+        searchButton: "Buscar",
+        directLinkPlaceholder: "Introduce el enlace de YouTube",
+        directLinkButton: "Solicitar canción",
+        searchResultsHeading: "Resultados de búsqueda",
+        yourRequestsHeading: "Tus solicitudes",
+        modeSearch: "Busca una canción",
+        modeDirect: "Enlace directo de YouTube",
+        removeButton: "Eliminar",
+        loadingRequests: "Cargando tus solicitudes..."
+      }
+    };
+    
+    let currentLang = "en";
+    function setLanguage(lang) {
+      currentLang = lang;
+      document.getElementById("mainHeading").innerText = translations[lang].heading;
+      document.getElementById("search").placeholder = translations[lang].searchPlaceholder;
+      document.getElementById("searchModeActionBtn").innerText = translations[lang].searchButton;
+      document.getElementById("directLink").placeholder = translations[lang].directLinkPlaceholder;
+      document.getElementById("linkModeActionBtn").innerText = translations[lang].directLinkButton;
+      document.getElementById("searchHeading").innerText = translations[lang].searchResultsHeading;
+      document.getElementById("userRequestsHeading").innerText = translations[lang].yourRequestsHeading;
+      document.getElementById("searchModeBtn").innerText = translations[lang].modeSearch;
+      document.getElementById("linkModeBtn").innerText = translations[lang].modeDirect;
+    }
+    
+    ///////////////////////////
+    // Mode Switch Functions //
+    ///////////////////////////
+    function showSearchMode() {
+      document.getElementById("searchContainer").style.display = "block";
+      document.getElementById("linkContainer").style.display = "none";
+      document.getElementById("searchModeBtn").classList.add("active");
+      document.getElementById("linkModeBtn").classList.remove("active");
+    }
+    
+    function showLinkMode() {
+      document.getElementById("searchContainer").style.display = "none";
+      document.getElementById("linkContainer").style.display = "block";
+      document.getElementById("searchModeBtn").classList.remove("active");
+      document.getElementById("linkModeBtn").classList.add("active");
+    }
+    
+    //////////////////////////////
+    // Song Search & Requesting //
+    //////////////////////////////
+    // Initiate a YouTube search via the server-side function.
+    function searchSongs() {
+      let query = document.getElementById("search").value.trim();
+      if (!query) {
+        showToast("Please enter a search term");
+        return;
+      }
+      // Display a Searching message.
+      document.getElementById("results").style.display = "block";
+      document.getElementById("results").innerHTML = `<p style="color: var(--primary-color);">Searching...</p>`;
+      
+      google.script.run.withSuccessHandler(displayResults)
+                        .searchYouTube(query);
+      document.getElementById("searchHeading").style.display = "block";
+    }
+    
+    // Display YouTube search results.
+    function displayResults(results) {
+      let container = document.getElementById("results");
+      container.innerHTML = "";
+      if (!results || results.length === 0) {
+        container.innerHTML = `<p style="color: gray;">No results found. Try a different search.</p>`;
+        return;
+      }
+      results.forEach(song => {
+        if (!song.videoId || !song.title) return;
+        let songCard = document.createElement("div");
+        songCard.className = "song-card";
+        songCard.style.marginBottom = "15px";
+        songCard.innerHTML = `
+          <img src="${getHighResThumbnail(song.thumbnail)}" alt="${song.title}" style="width:100%; border-radius:8px;">
+          <p>${song.title}</p>
+          <button onclick="requestSong('${encodeURIComponent(song.videoId)}','${encodeURIComponent(song.title)}')">Request</button>
+        `;
+        container.appendChild(songCard);
+      });
+    }
+    
+    // Helper to return a high-resolution YouTube thumbnail URL.
+    function getHighResThumbnail(url) {
+      if (!url) return "";
+      return url.replace("default.jpg", "hqdefault.jpg");
+    }
+    
+    // Submit a song request using its video ID and title.
+    function requestSong(videoId, title) {
+      videoId = decodeURIComponent(videoId);
+      title = decodeURIComponent(title);
+      google.script.run.withSuccessHandler(function() {
+          showToast("Song requested successfully!");
+          document.getElementById("search").value = "";
+          document.getElementById("results").innerHTML = "";
+          document.getElementById("searchHeading").style.display = "none";
+      }).withFailureHandler(function() {
+          showToast("Request failed. Please try again.");
+      }).submitSongRequest(localStorage.getItem("userID"), videoId, title);
+    }
+    
+    ///////////////////////////////
+    // Direct Link Request Logic //
+    ///////////////////////////////
+    // Extract YouTube video ID from a URL.
+    function extractVideoId(url) {
+      if (url.indexOf("youtu.be/") !== -1) {
+        let parts = url.split("youtu.be/");
+        if (parts.length > 1) {
+          return parts[1].split(/[?&]/)[0];
+        }
+      }
+      try {
+        let urlObj = new URL(url);
+        if (urlObj.hostname === "www.youtube.com" || urlObj.hostname === "youtube.com") {
+          return urlObj.searchParams.get("v");
+        }
+      } catch(e) {
+        return null;
+      }
+      return null;
+    }
+    
+    // Submit a song request from a direct YouTube link.
+    function requestDirectLink() {
+      let link = document.getElementById("directLink").value.trim();
+      if (!link) {
+        showToast("Please provide a YouTube link");
+        return;
+      }
+      let videoId = extractVideoId(link);
+      if (!videoId) {
+        showToast("Invalid YouTube link");
+        return;
+      }
+      google.script.run.withSuccessHandler(function(title) {
+          if (title === "Iframe Disabled") {
+              showToast("This video cannot be embedded. Please use a different link.");
+              return;
+          }
+          if (!title) title = "Unknown Title";
+          google.script.run.withSuccessHandler(function() {
+              showToast("Song requested successfully!");
+              document.getElementById("directLink").value = "";
+          }).withFailureHandler(function() {
+              showToast("Request failed. Please try again.");
+          }).submitSongRequest(localStorage.getItem("userID"), videoId, title);
+      }).withFailureHandler(function() {
+          showToast("Failed to retrieve song title. Please try again.");
+      }).getYouTubeVideoTitle(videoId);
+    }
+    
+    ///////////////////////////////
+    // User Requests Functions   //
+    ///////////////////////////////
+    // Load previous song requests for the user.
+    function loadUserRequests() {
+      let requestArea = document.getElementById("userRequests");
+      requestArea.innerHTML = `<p style="color: var(--primary-color);">${translations[currentLang].loadingRequests}</p>`;
+      google.script.run.withSuccessHandler(displayUserRequests)
+                        .getUserRequests(localStorage.getItem("userID"));
+    }
+    
+    // Display the user’s song requests.
+    function displayUserRequests(requests) {
+      let requestArea = document.getElementById("userRequests");
+      requestArea.innerHTML = "";
+      if (!requests || requests.length === 0) {
+        requestArea.innerHTML = `<p style="color: gray;">You don't have any requests yet.</p>`;
+        return;
+      }
+      requests.forEach(req => {
+        let requestDiv = document.createElement("div");
+        requestDiv.className = "song-card";
+        requestDiv.style.marginBottom = "10px";
+        requestDiv.innerHTML = `
+          <p>${req.songTitle}</p>
+          <p>Status: ${req.status}</p>
+          <button onclick="removeRequest('${encodeURIComponent(req.songTitle)}')">${translations[currentLang].removeButton}</button>
+        `;
+        requestArea.appendChild(requestDiv);
+      });
+    }
+    
+    // Remove a pending/user request.
+    function removeRequest(songTitle) {
+      songTitle = decodeURIComponent(songTitle);
+      google.script.run.withSuccessHandler(function() {
+          showToast("Request removed successfully!");
+          loadUserRequests();
+      }).withFailureHandler(function() {
+          showToast("Failed to remove request");
+      }).removeSongRequest(localStorage.getItem("userID"), songTitle);
+    }
+    
+    ///////////////////////////////
+    // Toast Notification Helper //
+    ///////////////////////////////
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.innerText = message;
+      toast.classList.add("show");
+      setTimeout(() => {
+        toast.classList.remove("show");
+      }, 3000);
+    }
+    
+    ////////////////////////////////////////////////
+    // Page Open/Close (Guest Page Status) Function //
+    ////////////////////////////////////////////////
+    // This function retrieves the current page status (open/closed) from the backend.
+    // If "closed", hide all interactive elements and show a centered message box.
+    function updateGuestPageStatus() {
+      google.script.run.withSuccessHandler(function(response) {
+        if (response.status === "closed") {
+          document.getElementById("requestContainer").style.display = "none";
+          document.getElementById("searchHeading").style.display = "none";
+          document.getElementById("results").style.display = "none";
+          document.getElementById("userRequestsHeading").style.display = "none";
+          document.getElementById("userRequests").style.display = "none";
+          document.getElementById("closedBox").style.display = "block";
+          document.getElementById("closedMessage").innerText = response.message;
+        } else {
+          document.getElementById("requestContainer").style.display = "block";
+          document.getElementById("searchHeading").style.display = "block";
+          document.getElementById("results").style.display = "block";
+          document.getElementById("userRequestsHeading").style.display = "block";
+          document.getElementById("userRequests").style.display = "block";
+          document.getElementById("closedBox").style.display = "none";
+        }
+      }).getPageStatus();
+    }
+    
+    ///////////////////////////////
+    // User Identification       //
+    ///////////////////////////////
+    // Generate a random user ID if not set.
+    function generateUserID() {
+      let id = "user_" + Math.floor(Math.random() * 1000000);
+      localStorage.setItem("userID", id);
+      return id;
+    }
+    
+    if (!localStorage.getItem("userID")) {
+      generateUserID();
+    }
+    
+    ///////////////////////////////////////////////
+    // Initialization on DOM Content Loaded    //
+    ///////////////////////////////////////////////
+    document.addEventListener("DOMContentLoaded", () => {
+      setLanguage("en"); // Set the default language.
+      updateGuestPageStatus();
+      loadUserRequests();
+      
+      // Refresh the page status periodically (every 10 seconds).
+      setInterval(updateGuestPageStatus, 10000);
+      setInterval(loadUserRequests, 10000);
+      
+      // Allow "Enter" key to trigger search.
+      document.getElementById("search").addEventListener("keyup", function(event) {
+        if (event.key === "Enter") {
+          searchSongs();
+        }
+      });
+    });
+  </script>
+</body>
+</html>

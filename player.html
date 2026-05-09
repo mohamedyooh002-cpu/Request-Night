@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Request Player</title>
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <style>
+    body {
+      background-color: #0a0a0a;
+      color: #00aaff;
+      font-family: Arial, sans-serif;
+      text-align: center;
+      margin: 0;
+      padding: 0;
+    }
+    h1 {
+      font-size: 28px;
+      text-shadow: 0 0 12px #00aaff;
+      margin: 20px 0 10px;
+    }
+    #player-container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 80vh;
+    }
+    #player {
+      width: 640px;
+      height: 360px;
+      border: 4px solid #00aaff;
+      box-shadow: 0 0 20px #00aaff;
+      border-radius: 10px;
+      overflow: hidden;
+      background: black;
+    }
+    .loading {
+      font-size: 20px;
+      text-shadow: 0 0 8px #00aaff;
+      margin-top: 10px;
+    }
+    .song-info {
+      font-size: 18px;
+      text-shadow: 0 0 5px #00aaff;
+      margin-top: 10px;
+      min-height: 24px;
+    }
+    /* The refresh button is hidden automatically during the auto-check period */
+    #refreshButton {
+      display: none;
+      background-color: #00aaff;
+      color: white;
+      padding: 10px 20px;
+      font-size: 18px;
+      border-radius: 5px;
+      border: none;
+      cursor: pointer;
+      margin-top: 15px;
+      box-shadow: 0 0 10px #00aaff;
+      transition: background-color 0.3s ease;
+    }
+    #refreshButton:hover {
+      background-color: #0088cc;
+    }
+    #skipButton {
+      background-color: #00aaff;
+      color: white;
+      padding: 10px 20px;
+      font-size: 18px;
+      border-radius: 5px;
+      border: none;
+      cursor: pointer;
+      margin-top: 15px;
+      box-shadow: 0 0 10px #00aaff;
+      transition: background-color 0.3s ease;
+    }
+    #skipButton:hover {
+      background-color: #0088cc;
+    }
+  </style>
+</head>
+<body>
+  <h1>Request Player</h1>
+  <div id="player-container">
+    <div id="player"></div>
+    <p class="loading">🔍 Loading approved songs...</p>
+    <p class="song-info"></p>
+    <!-- The refresh button is kept in the HTML but will be hidden during auto-check -->
+    <button id="refreshButton" onclick="fetchSongs()">🔄 Check Approved Songs</button>
+    <button id="skipButton" onclick="skipSong()">⏭ Skip Song</button>
+  </div>
+
+  <script>
+    let player;
+    let currentSong = null;
+    let isPlaying = false;
+
+    // Called automatically by the YouTube iframe API when ready.
+    function onYouTubeIframeAPIReady() {
+      player = new YT.Player("player", {
+        height: "360",
+        width: "640",
+        videoId: "",
+        playerVars: {
+          autoplay: 1,
+          controls: 1,
+          rel: 0
+        },
+        events: {
+          onReady: () => {
+            // Mark any "Playing" songs as "Played" before fetching new songs.
+            google.script.run
+              .withSuccessHandler(() => {
+                console.log("Cleaned up 'Playing' songs. Fetching approved songs...");
+                fetchSongs();
+              })
+              .withFailureHandler(err => {
+                console.error("Failed to clean up 'Playing' songs:", err);
+                fetchSongs();
+              })
+              .markAllPlayingAsPlayed();
+          },
+          onStateChange: onPlayerStateChange,
+          onError: onPlayerError  // Skip unplayable videos.
+        }
+      });
+    }
+
+    function onPlayerStateChange(event) {
+      if (event.data === YT.PlayerState.PLAYING && currentSong) {
+        console.log("Video started: " + currentSong.songId);
+        google.script.run
+          .withSuccessHandler(() => console.log("Status updated to Playing"))
+          .withFailureHandler(err => console.error("Failed to update status Playing:", err))
+          .markAsPlaying(currentSong.songId);
+        document.querySelector(".loading").innerText = "🎶 Now Playing...";
+        player.setVolume(100);
+      }
+
+      if (event.data === YT.PlayerState.ENDED && currentSong) {
+        console.log("Video ended: " + currentSong.songId);
+        google.script.run
+          .withSuccessHandler(() => console.log("Status updated to Played"))
+          .withFailureHandler(err => console.error("Failed to update status Played:", err))
+          .markAsPlayed(currentSong.songId);
+        isPlaying = false;
+        currentSong = null;
+        document.querySelector(".loading").innerText = "⏭️ Song finished. Loading next...";
+        setTimeout(fetchSongs, 3000);
+      }
+    }
+
+    // Handle errors (e.g., unplayable videos).
+    function onPlayerError(event) {
+      const errorCode = event.data;
+      console.error("Error playing video. Error code: " + errorCode);
+
+      if (currentSong) {
+        google.script.run
+          .withSuccessHandler(() => console.log("Marked as played/skipped due to error"))
+          .withFailureHandler(err => console.error("Error marking song as played:", err))
+          .markAsPlayed(currentSong.songId);
+      }
+
+      isPlaying = false;
+      currentSong = null;
+      document.querySelector(".loading").innerText = "🚫 Video unavailable. Skipping song...";
+      setTimeout(fetchSongs, 3000);
+    }
+
+    // Fetch approved songs from Apps Script.
+    function fetchSongs() {
+      if (!isPlaying) {
+        console.log("Fetching approved songs...");
+        // Hide the manual refresh button during auto-check.
+        document.getElementById("refreshButton").style.display = "none";
+        google.script.run.withSuccessHandler(playSongs)
+                         .getApprovedRequests();
+      }
+    }
+
+    // Play the first approved song.
+    function playSongs(songs) {
+      if (songs.length > 0) {
+        currentSong = songs[0];
+        isPlaying = true;
+        console.log("Now playing:", currentSong.songTitle);
+        player.loadVideoById(currentSong.songId);
+        document.querySelector(".song-info").innerText =
+          "📀 " + currentSong.songTitle + " 🎤 Requested by: " + currentSong.userId;
+        document.querySelector(".loading").innerText = "";
+        // During playback, hide the refresh button.
+        document.getElementById("refreshButton").style.display = "none";
+      } else {
+        console.log("No approved songs found.");
+        document.querySelector(".loading").innerText =
+          "⏳ No approved songs found. Checking again in 10 seconds...";
+        document.querySelector(".song-info").innerText = "";
+        // Keep the refresh button hidden during the auto-check delay.
+        document.getElementById("refreshButton").style.display = "none";
+        setTimeout(fetchSongs, 10000);
+      }
+    }
+
+    // Gradually fade out the volume.
+    function fadeOutVolume(callback) {
+      let currentVolume = player.getVolume();
+      let fadeInterval = setInterval(() => {
+        currentVolume -= 5;
+        if (currentVolume <= 0) {
+          currentVolume = 0;
+          player.setVolume(currentVolume);
+          clearInterval(fadeInterval);
+          if (typeof callback === 'function') {
+            callback();
+          }
+        } else {
+          player.setVolume(currentVolume);
+        }
+      }, 50);
+    }
+
+    // Skip the song with a graceful fade-out.
+    function skipSong() {
+      if (currentSong) {
+        console.log("Fading out to skip song: " + currentSong.songTitle);
+        fadeOutVolume(function() {
+          player.stopVideo();
+          player.clearVideo();
+          google.script.run
+            .withSuccessHandler(() => console.log("Marked as played/skipped manually"))
+            .withFailureHandler(err => console.error("Failed to mark song as played:", err))
+            .markAsPlayed(currentSong.songId);
+          isPlaying = false;
+          currentSong = null;
+          document.querySelector(".loading").innerText = "⏭️ Song skipped. Loading next...";
+          setTimeout(fetchSongs, 3000);
+        });
+      }
+    }
+  </script>
+</body>
+</html>

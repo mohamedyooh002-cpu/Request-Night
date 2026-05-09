@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Request Night - Queue</title>
+    <style>
+      /* Global box sizing */
+      * {
+        box-sizing: border-box;
+      }
+      /* Base styles for improved readability */
+      body {
+        background-color: #121212;
+        color: #00aaff;
+        font-family: Arial, sans-serif;
+        text-align: center;
+        margin: 0;
+        padding: 0;
+        font-size: 18px;
+      }
+      h1 {
+        font-size: 2.5em;
+        text-shadow: 0 0 10px #00aaff;
+        margin-top: 20px;
+      }
+      h2 {
+        font-size: 1.8em;
+        text-shadow: 0 0 8px #00aaff;
+        margin-bottom: 10px;
+      }
+      /* Container with three columns and extra spacing from container borders */
+      #container {
+        display: flex;
+        justify-content: space-around;
+        align-items: flex-start;
+        margin: 40px auto; /* increased margin for extra spacing from viewport borders */
+        padding: 20px;   /* inner spacing to keep content away from container edges */
+        width: 90%;
+        flex-wrap: nowrap;
+        gap: 40px;
+      }
+      /* Now Playing and Playlist panels (left & right) */
+      #nowPlaying,
+      #queue {
+        padding: 20px;
+        border: 2px solid #00aaff;
+        background: rgba(0, 170, 255, 0.2);
+        box-shadow: 0 0 10px #00aaff;
+        border-radius: 10px;
+        flex: 1;
+        min-width: 250px;
+        max-width: 30%;
+      }
+      /* Playlist table styles with white text and no shadow for clear readability */
+      #queue table {
+        width: 100%;
+        border-collapse: collapse;
+        color: #ffffff;
+      }
+      #queue th, 
+      #queue td {
+        padding: 12px;
+        border: 1px solid #00aaff;
+        color: #ffffff;
+        text-shadow: none;
+      }
+      #queue th {
+        background-color: rgba(0, 170, 255, 0.3);
+        font-weight: bold;
+      }
+      /* QR Code panel (center) */
+      #qrCode {
+        width: 50vw;
+        height: 50vw;
+        border: 2px solid #00aaff;
+        background: rgba(0, 170, 255, 0.2);
+        box-shadow: 0 0 10px #00aaff;
+        border-radius: 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin: 20px auto;
+        padding: 10px; /* inner spacing so the image doesn't touch the container edge */
+      }
+      /* The image element now uses an id for dynamic updating */
+      #qrCode img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        border-radius: 10px;
+      }
+      /* Responsive adjustments */
+      @media (max-width: 768px) {
+        #container {
+          flex-direction: column;
+          align-items: center;
+          gap: 20px;
+        }
+        #qrCode {
+          width: 80vw;
+          height: 80vw;
+        }
+        #nowPlaying, #queue {
+          max-width: 90%;
+          margin-bottom: 20px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Request Night</h1>
+    <div id="container">
+      <!-- Now Playing on the left -->
+      <div id="nowPlaying">
+        <h2>Now Playing:</h2>
+        <p id="currentSong">Loading...</p>
+      </div>
+      <!-- QR Code in the center using dynamic source -->
+      <div id="qrCode">
+        <img id="qrCodeImg" alt="QR Code" />
+      </div>
+      <!-- Playlist on the right -->
+      <div id="queue">
+        <h2>Playlist</h2>
+        <table id="songTable">
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Song Title</th>
+            </tr>
+          </thead>
+          <tbody id="songTableBody">
+            <tr>
+              <td colspan="2">Loading...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <script>
+      // Function to update the QR Code image from the script property.
+      function updateQRCode() {
+        google.script.run.withSuccessHandler(function(url) {
+          if (url) {
+            document.getElementById('qrCodeImg').src = url;
+          } else {
+            // Optionally, set an alternate text or placeholder if the URL isn't configured.
+            document.getElementById('qrCodeImg').alt = 'QR Code not configured';
+          }
+        }).getQRCodeUrl();
+      }
+
+      // Function to update Now Playing and Playlist sections.
+      function updateQueue() {
+        // Update Now Playing using the server‑side function.
+        google.script.run.withSuccessHandler(function(nowPlaying) {
+          document.getElementById('currentSong').textContent = nowPlaying;
+        }).getNowPlaying();
+
+        // Update Playlist table using the server‑side function.
+        google.script.run.withSuccessHandler(function(queue) {
+          var tbody = document.getElementById('songTableBody');
+          var html = "";
+          if (queue && queue.length > 0) {
+            for (var i = 0; i < queue.length; i++) {
+              html += "<tr><td>" + (i + 1) + "</td><td>" + queue[i] + "</td></tr>";
+            }
+          } else {
+            html = "<tr><td colspan='2'>No approved songs in the queue.</td></tr>";
+          }
+          tbody.innerHTML = html;
+        }).getQueue();
+      }
+
+      // Initial update for both the queue and the QR code image.
+      updateQueue();
+      updateQRCode();
+
+      // Set an interval to update the queue and QR code every 5 seconds.
+      setInterval(function() {
+        updateQueue();
+        updateQRCode();
+      }, 5000);
+    </script>
+  </body>
+</html>

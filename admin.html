@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin Panel</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #0d0d0d;
+      color: #ffffff;
+      padding: 20px;
+      text-align: center;
+    }
+    h1, h2 {
+      color: #00ffff;
+      text-shadow: 0 0 8px #00ffff;
+    }
+    .container {
+      max-width: 800px;
+      margin: auto;
+    }
+    /* QR Code Update Section */
+    #qrSection {
+      margin: 30px 0;
+      border: 2px solid #00ffff;
+      border-radius: 8px;
+      padding: 15px;
+    }
+    #qrUpdateBtn {
+      padding: 10px 15px;
+      border: none;
+      background-color: #00ffff;
+      color: black;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    /* Modal Overlay with Blur Effect */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(5px);
+      z-index: 998;
+    }
+    .hidden {
+      display: none;
+    }
+    /* Dialog Box */
+    .dialog-box {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background-color: #222;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 0 10px #00ffff;
+      z-index: 999;
+      width: 90%;
+      max-width: 400px;
+    }
+    .dialog-box input {
+      width: 100%;
+      padding: 8px;
+      margin-bottom: 10px;
+    }
+    .dialog-box button {
+      padding: 10px;
+      border: none;
+      cursor: pointer;
+      font-weight: bold;
+      border-radius: 5px;
+      margin: 5px;
+    }
+    .btn-primary {
+      background-color: #00ffff;
+      color: black;
+    }
+    .btn-danger {
+      background-color: #ff004f;
+      color: white;
+    }
+    /* Page Access Control styling */
+    #pageControl {
+      margin-bottom: 20px;
+      padding: 10px;
+      border: 2px solid #00ffff;
+      border-radius: 8px;
+    }
+    #pageControl input[type="text"] {
+      width: 80%;
+      padding: 8px;
+      margin-bottom: 10px;
+    }
+    #pageControl button {
+      padding: 10px 15px;
+      margin-right: 10px;
+      border: none;
+      background-color: #00ffff;
+      color: black;
+      border-radius: 5px;
+      cursor: pointer;
+      font-weight: bold;
+    }
+    #pageControl p {
+      margin-top: 10px;
+      font-weight: bold;
+    }
+    /* Table styling for pending requests and approved queue */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 20px 0;
+      background-color: #111111;
+      box-shadow: 0 0 12px #00ffff;
+      border-radius: 8px;
+    }
+    th, td {
+      padding: 12px;
+      border: 1px solid #00aaff;
+      text-align: center;
+    }
+    th {
+      background-color: #003344;
+      color: #00ffff;
+      font-weight: bold;
+      text-shadow: 0 0 6px #00ffff;
+    }
+    tr:hover {
+      background-color: #002233;
+    }
+    /* Action button styling */
+    .approve, .reject, .remove {
+      padding: 7px 12px;
+      border: none;
+      border-radius: 5px;
+      margin: 5px;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+      font-weight: bold;
+    }
+    .approve {
+      background-color: #00ffea;
+      color: black;
+    }
+    .reject {
+      background-color: #ff004f;
+      color: white;
+    }
+    .remove {
+      background-color: #ffbb00;
+      color: black;
+    }
+    /* Toast notification styling */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background-color: #222;
+      color: #fff;
+      padding: 15px;
+      border-radius: 5px;
+      box-shadow: 0 0 10px #00ffea;
+      font-weight: bold;
+      opacity: 0;
+      transform: translateX(100px);
+      transition: opacity 0.5s, transform 0.5s;
+      z-index: 999;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(0);
+    }
+    /* Drag and drop styling */
+    tr[draggable] {
+      cursor: grab;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Admin Panel</h1>
+
+    <!-- QR Code Update Section -->
+    <div id="qrSection">
+      <h2>QR Code Settings</h2>
+      <button id="qrUpdateBtn" onclick="showQRCodeDialog()">Set QR Code URL</button>
+    </div>
+
+    <!-- Modal Overlay -->
+    <div id="modalOverlay" class="modal-overlay hidden"></div>
+
+    <!-- QR Code Dialog (hidden by default) -->
+    <div id="qrDialog" class="dialog-box hidden">
+      <h2>Update QR Code URL</h2>
+      <input type="text" id="qrUrlInput" placeholder="Enter new QR Code URL" />
+      <button class="btn-primary" onclick="updateQRCodeProperty()">Submit</button>
+      <button class="btn-danger" onclick="closeQRCodeDialog()">Cancel</button>
+    </div>
+
+    <!-- Page Access Control Section -->
+    <div id="pageControl">
+      <h2>Page Access Control</h2>
+      <input type="text" id="closeMessageInput" placeholder="Enter closing message" />
+      <br />
+      <button onclick="openPage()">Open Requests</button>
+      <button onclick="closePage()">Close Requests</button>
+      <p id="currentStatus"></p>
+    </div>
+
+    <!-- Pending Requests Section -->
+    <div id="requests"></div>
+    
+    <br><hr><br>
+    
+    <!-- Approved Queue Section (Approved Requests) -->
+    <div id="queue"></div>
+  </div>
+
+  <script>
+    // Global variable to store the auto-approve checkbox state.
+    var autoApproveEnabled = false;
+
+    // ------------------------- Toast Notification -------------------------
+    function showToast(message) {
+      const toast = document.createElement("div");
+      toast.classList.add("toast");
+      toast.innerText = message;
+      document.body.appendChild(toast);
+      setTimeout(() => { toast.classList.add("show"); }, 100);
+      setTimeout(() => {
+        toast.classList.remove("show");
+        setTimeout(() => { toast.remove(); }, 500);
+      }, 3000);
+    }
+
+    // --------------------- QR Code Dialog Methods -------------------------
+    function showQRCodeDialog() {
+      document.getElementById('modalOverlay').classList.remove('hidden');
+      document.getElementById('qrDialog').classList.remove('hidden');
+    }
+    
+    function closeQRCodeDialog() {
+      document.getElementById('modalOverlay').classList.add('hidden');
+      document.getElementById('qrDialog').classList.add('hidden');
+    }
+    
+    function updateQRCodeProperty() {
+      var url = document.getElementById('qrUrlInput').value;
+      if (!url.trim()) {
+        alert("Please enter a valid URL.");
+        return;
+      }
+      google.script.run.withSuccessHandler(function() {
+        alert("QR Code URL updated successfully!");
+        closeQRCodeDialog();
+      }).setQRCodeUrl(url);
+    }
+
+    // -------------------- Page Access Control Methods ----------------------
+    function openPage() {
+      google.script.run.withSuccessHandler(function() {
+        showToast("Page opened for requests!");
+        updatePageStatusAdmin();
+      }).setPageStatus("open", "");
+    }
+    
+    function closePage() {
+      var message = document.getElementById("closeMessageInput").value;
+      if (!message) {
+        message = "Requests are currently closed.";
+      }
+      google.script.run.withSuccessHandler(function() {
+        showToast("Page closed for requests.");
+        updatePageStatusAdmin();
+      }).setPageStatus("closed", message);
+    }
+    
+    function updatePageStatusAdmin() {
+      google.script.run.withSuccessHandler(function(response) {
+        document.getElementById("currentStatus").innerText = "Current Page Status: " + response.status.toUpperCase() +
+          (response.status === "closed" ? " - " + response.message : "");
+      }).getPageStatus();
+    }
+
+    // --------------------- Pending Requests Methods -------------------------
+    function loadRequests() {
+      console.log("Loading pending requests...");
+      google.script.run.withSuccessHandler(displayRequests).getPendingRequests();
+    }
+    
+    function displayRequests(data) {
+      const container = document.getElementById("requests");
+      // Render auto-approve checkbox based on our global variable state.
+      let html = `<h2>Pending Requests</h2>
+                  <div class="auto-approve-container" style="text-align: right; margin-bottom: 10px;">
+                    <input type="checkbox" id="autoApprove" onchange="toggleAutoApprove()" ${autoApproveEnabled ? "checked" : ""}>
+                    <label for="autoApprove">Auto Approve</label>
+                  </div>`;
+      if (!data || data.length === 0) {
+        container.innerHTML = html + "<p>No pending requests found.</p>";
+        return;
+      }
+      html += `<table>
+                <tr>
+                  <th>Timestamp</th>
+                  <th>Song Title</th>
+                  <th>User ID</th>
+                  <th>Actions</th>
+                </tr>`;
+      data.forEach(entry => {
+        html += `<tr>
+                  <td>${entry.timestamp || "No Timestamp"}</td>
+                  <td>${entry.songTitle || "Unknown Title"}</td>
+                  <td>${entry.userId || "Unknown User"}</td>
+                  <td>
+                    <button class="approve" onclick="approve('${entry.songId}')">Approve</button>
+                    <button class="reject" onclick="reject('${entry.songId}')">Reject</button>
+                  </td>
+                </tr>`;
+      });
+      html += "</table>";
+      container.innerHTML = html;
+    }
+    
+    function toggleAutoApprove() {
+      // Update the global variable from the checkbox.
+      autoApproveEnabled = document.getElementById("autoApprove").checked;
+      console.log("Auto-approve toggled:", autoApproveEnabled);
+      if (autoApproveEnabled) {
+        approveAllPendingRequests();
+      }
+    }
+    
+    function approve(songId) {
+      console.log("Approving song:", songId);
+      google.script.run.withSuccessHandler(function() {
+        loadRequests();
+        loadQueue();
+        showToast("Request Approved ✅");
+      }).updateStatus(songId, "Approved");
+    }
+    
+    function reject(songId) {
+      console.log("Rejecting song:", songId);
+      google.script.run.withSuccessHandler(function() {
+        loadRequests();
+        showToast("Request Rejected 🚫");
+      }).deleteRequest(songId);
+    }
+
+    // ------------- Approved Queue Methods with Drag-and-Drop --------------
+    function loadQueue() {
+      google.script.run.withSuccessHandler(displayQueue).getApprovedRequests();
+    }
+
+    function displayQueue(data) {
+      const container = document.getElementById("queue");
+      let html = "<h2>Approved Songs (Queue)</h2>";
+      if (!data || data.length === 0) {
+        container.innerHTML = html + "<p>No approved songs in queue.</p>";
+        return;
+      }
+      html += `<table id="queueTable">
+                <thead>
+                  <tr>
+                    <th>Timestamp</th>
+                    <th>Song Title</th>
+                    <th>User ID</th>
+                    <th>ID</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="queueBody">`;
+      data.forEach((entry, index) => {
+        html += `<tr draggable="true" data-index="${index}" 
+                      ondragstart="dragStart(event)" 
+                      ondragover="allowDrop(event)" 
+                      ondrop="drop(event)">
+                   <td>${entry.timestamp || "No Timestamp"}</td>
+                   <td>${entry.songTitle || "Unknown Title"}</td>
+                   <td>${entry.userId || "Unknown User"}</td>
+                   <td>${entry.songId || "No ID"}</td>
+                   <td><button class="remove" onclick="removeFromQueue('${entry.songId}')">Remove</button></td>
+                 </tr>`;
+      });
+      html += `   </tbody>
+              </table>`;
+      container.innerHTML = html;
+    }
+    
+    // Drag and Drop helper functions
+    let draggedRow;
+    let isDragging = false;
+    
+    function dragStart(event) {
+      draggedRow = event.target.closest("tr");
+      isDragging = true;
+    }
+    
+    function allowDrop(event) {
+      event.preventDefault();
+    }
+    
+    function drop(event) {
+      event.preventDefault();
+      const targetRow = event.target.closest("tr");
+      if (!targetRow || targetRow === draggedRow) {
+        isDragging = false;
+        return;
+      }
+      const queueBody = document.getElementById("queueBody");
+      if (draggedRow.parentNode !== queueBody || targetRow.parentNode !== queueBody) {
+        console.error("Rows are not in the same parent.", draggedRow.parentNode, targetRow.parentNode);
+        isDragging = false;
+        return;
+      }
+      queueBody.insertBefore(draggedRow, targetRow);
+      updateQueueOrder();
+      isDragging = false;
+    }
+    
+    function updateQueueOrder() {
+      const rows = document.querySelectorAll("#queueBody tr");
+      const newOrder = Array.from(rows).map(row => row.children[3].innerText);
+      google.script.run.withSuccessHandler(function() {
+        showToast("Queue Updated Successfully ✅");
+      }).updateQueueOrder(newOrder);
+    }
+    
+    function removeFromQueue(songId) {
+      console.log("Removing song from queue:", songId);
+      google.script.run.withSuccessHandler(function() {
+        loadQueue();
+        showToast("Song Removed from Queue 🎶");
+      }).deleteRequest(songId);
+    }
+    
+    // ------------- Pending Requests Checker Functions -------------
+    function checkNewRequests() {
+      console.log("Running checkNewRequests()");
+      google.script.run.withSuccessHandler(function(data) {
+        console.log("checkNewRequests returned:", data);
+        if (data && data.length > 0) {
+          showToast(`🔔 New Pending Requests Available (${data.length})`);
+        }
+        loadRequests();
+      }).getPendingRequests();
+    }
+    
+    function approveAllPendingRequests() {
+      console.log("Running approveAllPendingRequests()");
+      google.script.run.withSuccessHandler(function(data) {
+        if (!data || data.length === 0) return;
+        data.forEach(entry => {
+          google.script.run.withSuccessHandler(function() {
+            loadRequests();
+            loadQueue();
+            showToast(`✅ Auto-approved: ${entry.songTitle}`);
+          }).updateStatus(entry.songId, "Approved");
+        });
+      }).getPendingRequests();
+    }
+    
+    // ----------------------- Initialization & Auto-Refresh -----------------------
+    window.onload = function() {
+      loadRequests();
+      loadQueue();
+      updatePageStatusAdmin();
+      
+      // Refresh the approved queue every 5 seconds if not dragging.
+      setInterval(function() {
+        if (!isDragging) {
+          loadQueue();
+        }
+      }, 5000);
+      
+      // Check pending requests and auto-approve every 5 seconds.
+      setInterval(function() {
+        if (document.getElementById("autoApprove") && document.getElementById("autoApprove").checked) {
+          approveAllPendingRequests();
+        } else {
+          checkNewRequests();
+        }
+      }, 5000);
+    };
+  </script>
+</body>
+</html>
